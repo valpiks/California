@@ -1,0 +1,72 @@
+services:
+  postgres:
+    image: postgres:15
+    container_name: project-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - '${POSTGRES_PORT}:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - project-network
+
+  minio:
+    image: minio/minio:latest
+    container_name: project-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    ports:
+      - '${MINIO_API_PORT}:9000' # MinIO API
+      - '${MINIO_CONSOLE_PORT}:9001' # MinIO Console
+    volumes:
+      - minio_data:/data
+    networks:
+      - project-network
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: project-app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_started
+    environment:
+      NODE_ENV: ${DOCKER_NODE_ENV}
+      PORT: ${APP_PORT}
+      HOSTNAME: ${HOSTNAME}
+      COOKIE_SECURE: ${COOKIE_SECURE}
+      DATABASE_URL: ${DOCKER_DATABASE_URL}
+      MINIO_ENDPOINT: ${DOCKER_MINIO_ENDPOINT}
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
+      MINIO_BUCKET_NAME: ${MINIO_BUCKET_NAME}
+      JWT_SECRET: ${JWT_SECRET}
+    ports:
+      - '${APP_PORT}:3000'
+    command: sh -c "npx prisma migrate deploy && npm run start"
+    networks:
+      - project-network
+
+volumes:
+  postgres_data:
+  minio_data:
+
+networks:
+  project-network:
+    driver: bridge

@@ -1,0 +1,179 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id             Int             @id @default(autoincrement())
+  email          String          @unique
+  name           String
+  password       String
+  role           Role            @default(USER)
+  phone          String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  carts          Cart[]
+  orders         Order[]
+  reviews        Review[]
+  addresses      Address[]
+  paymentMethods PaymentMethod[]
+}
+
+model Category {
+  id          Int       @id @default(autoincrement())
+  name        String
+  description String?
+  createdAt   DateTime  @default(now())
+  products    Product[]
+}
+
+model Product {
+  id          String      @id @default(cuid())
+  categoryId  Int
+  name        String
+  description String
+  price       Decimal     @db.Decimal(10, 2)
+  imageUrl    String
+  stock       Int         @default(0)
+  isNew       Boolean     @default(false)
+  isHot       Boolean     @default(false)
+  status      String      @default("active")
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  cartItems   Cart[]
+  orderItems  OrderItem[]
+  category    Category    @relation(fields: [categoryId], references: [id])
+  reviews     Review[]
+  guestCartItems GuestCartItem[]
+}
+
+model Review {
+  id           String   @id @default(cuid())
+  productId    String?
+  reviewerName String
+  email        String
+  profession   String
+  content      String
+  rating       Int
+  isPublished  Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  userId       Int?
+  product      Product? @relation(fields: [productId], references: [id])
+  user         User?    @relation(fields: [userId], references: [id])
+}
+
+model Cart {
+  id        String   @id @default(cuid())
+  userId    Int
+  productId String
+  quantity  Int      @default(1)
+  addedAt   DateTime @default(now())
+  product   Product  @relation(fields: [productId], references: [id])
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@unique([userId, productId])
+}
+
+model Order {
+  id                String         @id @default(cuid())
+  userId            Int
+  deliveryAddressId Int?
+  paymentMethodId   Int?
+  totalPrice        Decimal        @db.Decimal(10, 2)
+  status            OrderStatus    @default(PENDING)
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  user              User           @relation(fields: [userId], references: [id])
+  orderItems        OrderItem[]
+  deliveryAddress   Address?       @relation(fields: [deliveryAddressId], references: [id])
+  paymentMethod     PaymentMethod? @relation(fields: [paymentMethodId], references: [id])
+}
+
+model OrderItem {
+  id              String   @id @default(cuid())
+  orderId         String
+  productId       String
+  quantity        Int
+  priceAtPurchase Decimal  @db.Decimal(10, 2)
+  createdAt       DateTime @default(now())
+  order           Order    @relation(fields: [orderId], references: [id])
+  product         Product  @relation(fields: [productId], references: [id])
+}
+
+model Address {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  name       String // Название адреса (Дом, Работа и т.д.)
+  street     String
+  city       String
+  postalCode String
+  country    String   @default("Россия")
+  isDefault  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  user       User     @relation(fields: [userId], references: [id])
+  orders     Order[]
+}
+
+model PaymentMethod {
+  id         Int         @id @default(autoincrement())
+  userId     Int
+  type       PaymentType
+  cardNumber String? // Последние 4 цифры
+  cardHolder String?
+  expiryDate String? // MM/YY
+  email      String?
+  bankName   String?
+  accountNumber String?
+  isDefault  Boolean     @default(false)
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  user       User        @relation(fields: [userId], references: [id])
+  orders     Order[]
+}
+
+model ContactMessage {
+  id        String   @id @default(cuid())
+  name      String
+  email     String
+  subject   String
+  message   String
+  isRead    Boolean  @default(false)
+  adminReply String?
+  repliedAt DateTime?
+  createdAt DateTime @default(now())
+}
+
+model GuestCartItem {
+  id        String   @id @default(cuid())
+  guestId   String
+  productId String
+  quantity  Int      @default(1)
+  addedAt   DateTime @default(now())
+  product   Product  @relation(fields: [productId], references: [id])
+
+  @@unique([guestId, productId])
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum OrderStatus {
+  PENDING
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentType {
+  CARD
+  PAYPAL
+  BANK
+  CASH_ON_DELIVERY
+}
